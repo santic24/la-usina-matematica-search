@@ -176,40 +176,91 @@ const SearchManager = (() => {
   }
 
   function renderResults(query) {
-    if (!query || query.length < 2) {
-      results.innerHTML = '';
-      return;
-    }
-    const q = normalizar(query);
-    const found = index.filter(item =>
-      normalizar(item.search).includes(q) ||
-      normalizar(item.title).includes(q) ||
-      normalizar(item.tags || '').includes(q)
-    ).slice(0, 8);
+    
+function renderResults(query) {
+  if (!results) return;
 
-    if (found.length === 0) {
-      results.innerHTML = `<div class="search-empty">Sin resultados para "<strong>${query}</strong>"</div>`;
-      return;
-    }
-
-    results.innerHTML = found.map(item => `
-      <a href="${item.href}" class="search-result-item">
-        <div class="res-title">${item.title}</div>
-        <div class="res-type">${item.type}</div>
-      </a>
-    `).join('');
-
-    // Cerrar al hacer clic en resultado
-    results.querySelectorAll('.search-result-item').forEach(el => {
-      el.addEventListener('click', () => closeSearch());
-    });
+  if (!query || query.length < 2) {
+    results.replaceChildren();
+    return;
   }
 
-  function closeSearch() {
-    box?.classList.remove('open');
-    input && (input.value = '');
-    results && (results.innerHTML = '');
+  const q = normalizar(query);
+
+  const found = index.filter(item =>
+    normalizar(item.search).includes(q) ||
+    normalizar(item.title).includes(q) ||
+    normalizar(item.tags || '').includes(q)
+  ).slice(0, 8);
+
+  if (found.length === 0) {
+    const emptyMessage = document.createElement('div');
+    emptyMessage.className = 'search-empty';
+
+    const strong = document.createElement('strong');
+    strong.textContent = query;
+
+    emptyMessage.append(
+      document.createTextNode('Sin resultados para "'),
+      strong,
+      document.createTextNode('"')
+    );
+
+    results.replaceChildren(emptyMessage);
+    return;
   }
+
+  const fragment = document.createDocumentFragment();
+
+  found.forEach(item => {
+    const link = document.createElement('a');
+    link.className = 'search-result-item';
+
+    // Permitir únicamente destinos HTTP o HTTPS.
+    let destination;
+
+    try {
+      destination = new URL(item.href || '#', window.location.href);
+
+      if (!['http:', 'https:'].includes(destination.protocol)) {
+        destination = new URL('#', window.location.href);
+      }
+    } catch {
+      destination = new URL('#', window.location.href);
+    }
+
+    link.href = destination.href;
+
+    const title = document.createElement('div');
+    title.className = 'res-title';
+    title.textContent = item.title || '';
+
+    const type = document.createElement('div');
+    type.className = 'res-type';
+    type.textContent = item.type || '';
+
+    link.append(title, type);
+
+    link.addEventListener('click', () => closeSearch());
+
+    fragment.appendChild(link);
+  });
+
+  results.replaceChildren(fragment);
+}
+
+
+  
+function closeSearch() {
+  box?.classList.remove('open');
+
+  if (input) {
+    input.value = '';
+  }
+
+  results?.replaceChildren();
+}
+
 
   function init() {
     // Construir índice una vez que el DOM está listo
